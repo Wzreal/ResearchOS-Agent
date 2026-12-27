@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResearchOS · 技术选型工作台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header><div class="wrap">
+<strong><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true"><path fill="#5145dd" d="M1 9 16 1 31 9 16 17Z M1 15 5 13 16 19 27 13 31 15 16 23Z M1 21 5 19 16 25 27 19 31 21 16 29Z"/></svg>ResearchOS</strong>
+<button id="studio" class="on">选型工作台</button>
+<button id="research" hidden>新建调研</button>
+<button id="monitor">执行看板</button>
+<button id="runs">运行归档</button>
+<em>本地模式</em>
+<button id="import" class="outline"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>导入目录</button>
+<input type="file" id="files" webkitdirectory multiple hidden>
+</div></header>
+<dialog id="library"><div class="bar"><h2>运行归档</h2><button id="close" aria-label="关闭">×</button></div><p>选择一次运行，查看当时的任务、证据和最终报告。</p><div id="saved"></div><div id="history"></div></dialog>
+<dialog id="board" aria-label="执行看板">
+<div class="bar"><small id="origin"></small><button id="dismiss" aria-label="关闭看板">×</button></div>
+<h2 id="topic"></h2>
+<div class="controls">
+<button id="connect">连接运行目录</button><button id="play">播放</button>
+<button id="step">下一条</button><button id="finish">到最后</button>
+<button id="viewReport">查看报告 ↗</button>
+</div>
+<p id="notice" role="status"></p>
+<div id="replay">
+<div class="bar"><b id="stage"></b><span id="position"></span></div>
+<input id="cursor" aria-label="回放事件位置" type="range" min="1" value="1">
+<div id="milestones"></div>
+<div id="review"></div>
+<div id="metrics"></div>
+<div class="split">
+<section><h3>任务并行轨迹</h3><p>横轴按事件顺序排列，条带表示执行区间。</p><div id="tracks"></div></section>
+<section><h3>最近事件 · UTC</h3><div id="feed"></div></section>
+</div>
+</div>
+</dialog>
+<main class="wrap">
+<section id="intro">
+<svg class="art" viewBox="0 0 470 245" aria-hidden="true">
+<defs>
+<linearGradient id="layer" x2=".85" y2="1"><stop stop-color="#dedaff"/><stop offset=".48" stop-color="#877bff"/><stop offset="1" stop-color="#4134c5"/></linearGradient>
+<pattern width="60" height="30" patternUnits="userSpaceOnUse" id="grid"><path d="M0 15 30 0 60 15 30 30Z" fill="none" stroke="#b6bfff" stroke-opacity=".19"/></pattern>
+<g id="tile"><path d="M-102 0 0-51 102 0V6L0 57-102 6Z" fill="#5146d9" stroke="#aea8ff"/><path d="M-102 0 0-51 102 0 0 51Z" fill="url(#layer)" stroke="#eceaff"/></g>
+</defs>
+<rect width="470" height="245" fill="url(#grid)"/>
+<g fill="none" stroke="#bbbaff"><path d="M0 60 120 120 210 75M470 20 340 85M180 240 420 120 470 145M90 195 210 135"/><path stroke-dasharray="3 4" d="M270 0V245M60 0 470 205"/></g>
+<g fill="#fff"><circle cx="120" cy="120" r="4"/><circle cx="420" cy="120" r="4"/><circle cx="390" cy="60" r="3"/><circle cx="150" cy="165" r="3"/></g>
+<use href="#tile" x="270" y="132" opacity=".54"/><use href="#tile" x="270" y="106" opacity=".77"/><use href="#tile" x="270" y="80"/>
+<path d="M215 80 270 53 325 80 270 107Z M235 80 270 63 305 80 270 97Z" fill="none" stroke="#fff" opacity=".75"/>
+<path d="M255 80 270 73 285 80 270 87Z" fill="white"/>
+</svg>
+<small id="mode">RESEARCH AGENT</small>
+<h1></h1><div id="subtitle"></div>
+<section id="launch" hidden>
+<textarea id="question" aria-label="调研问题" rows="3" maxlength="2000" placeholder="输入调研问题、技术约束及希望比较的方案"></textarea>
+<div id="paid" hidden>
+<label>单次上限（元）<input type="number" id="limit" min="0.32" max="2" step="0.01" value="0.50"></label>
+<label id="deepField">DeepSeek API Key<input id="deepKey" type="password" autocomplete="off" placeholder="仅本次使用"></label>
+<label id="tavField">Tavily API Key<input id="tavKey" type="password" autocomplete="off" placeholder="仅本次使用"></label>
+<div id="quote"></div>
+</div>
+<div class="bar"><select id="engine" aria-label="运行模式"><option value="mock">MOCK · 离线工作流</option><option value="real" disabled>REAL · 需服务端授权</option><option value="workflow" disabled>REAL · 完整工作流（需授权）</option></select>
+<button id="submitRun">启动 Agent　↗</button></div>
+<div id="hint"></div>
+</section>
+<form><div class="fields">
+<label>项目名称<input required maxlength="60" id="project" value="研发知识库" placeholder="填写你的应用场景"></label>
+<label>访问方式<select id="remote"><option>单机本地</option><option selected>多主机直连</option></select></label>
+<label>写入要求<select id="parallel"><option>可排队写入</option><option selected>并发写入</option></select></label>
+<button type="submit">生成报告　↗</button>
+</div>
+
+</form></section>
+<div id="error" role="alert"></div>
+<section id="output" hidden>
+<div class="bar heading"><h2 id="query"></h2><button id="save" class="outline"><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>导出报告</button></div>
+<div id="layout">
+<section id="panel">
+<nav><button>调研报告</button><button>引用证据</button><button>任务拆解</button><button>执行记录</button></nav>
+<div id="content"></div></section>
+<aside><section id="sources"></section><section id="flow"></section></aside>
+</div></section>
+</main>
+<script src="model.js"></script>
+<script id="data" type="application/json">null</script>
+<script src="ui.js"></script>
+</body></html>

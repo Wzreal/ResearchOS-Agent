@@ -16,6 +16,7 @@ from researchos.application.workflow_evaluation import structural_selfcheck_requ
 from researchos.application.workflow_handoff import WorkflowHandoffManager
 from researchos.domain.claim_extraction_operation import ClaimExtractionOperationStatus
 from researchos.domain.contracts import (
+    TERMINAL_STATUSES,
     ErrorCategory,
     RunConfig,
     RunError,
@@ -93,12 +94,9 @@ class WorkflowCoordinator:
         expected_config: RunConfig,
     ) -> RunState:
         state = self._runs.load(run_id)
-        if state.status in {
-            RunStatus.COMPLETED,
-            RunStatus.PARTIAL,
-            RunStatus.FAILED,
-            RunStatus.CANCELLED,
-        }:
+        if state.status in TERMINAL_STATUSES or state.status is RunStatus.EVALUATING:
+            self._runs.validate_resume_identity(state, expected_input, expected_config)
+        if state.status in TERMINAL_STATUSES:
             return state
         # A Phase 7 EvaluationRun freezes a manifest/trace fingerprint.  Do
         # not append RunManager's RESUMED event in the post-publication crash
@@ -138,6 +136,15 @@ class WorkflowCoordinator:
                 self._handoffs.create_or_validate_checkpoint(state)
                 state = self._runs.load(state.run_id)
             summary = await self._executor.execute(state)
+            while (
+                self._profile.execution.max_replans > 0
+                and summary.executor_status is ExecutorStatus.COMPLETED
+                and (summary.failed or summary.blocked)
+                and self._executor.recover_failed_branches(
+                    state, self._profile.planning_policy
+                )
+            ):
+                summary = await self._executor.execute(state)
             if summary.executor_status is ExecutorStatus.CANCELLED:
                 return self._runs.finalize(
                     state.run_id, RunStatus.CANCELLED, reason="execution_cancelled"

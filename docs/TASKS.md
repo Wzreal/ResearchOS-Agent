@@ -1,5 +1,76 @@
 # ResearchOS Agent Task Board
 
+## Local presentation
+
+- Added a reproducible MOCK check for event replay, report consistency and
+  read-only terminal resume. The explicit in-memory transport skips TCP.
+  On Windows the handler run yielded 106 events. Browser access to the local
+  port timed out. No live provider request was made.
+- File exports open the embedded run. Use the studio to switch to the example.
+
+- DONE — Added restart-safe history, explicit full workflow resume and
+  claim-to-evidence inspection. Simulated loss after executor commit and
+  recovered without increasing task or tool starts. 76 selected Python
+  tests passed using the offline Windows loop harness, 21 Node tests passed,
+  Ruff clean. Node tests also run locally. Archived final-28 resolves 13
+  citation assignments to 10 distinct statements and 4 evidence revisions.
+- NEXT — Browser acceptance and provider-backed validation remain separate.
+  Interactive summary jobs have no recoverable full workflow checkpoint.
+
+- DONE — Explicit interactive REAL profile, per-request CNY cap, one-use
+  credentials or server environment, search summary synthesis and indexed
+  citations. Offline transport and handler tests 13 passed, Node 18 passed,
+  Ruff clean. JS read the Python-generated interactive fixture. Native UI
+  and paid provider calls still require validation with configured keys.
+
+- DONE — Local job submission, SSE with event IDs, terminal report retrieval,
+  same-tab reconnect and a Windows launcher. 7 Python tests passed with the
+  sandbox offline loop and in-memory HTTP transport, 17 Node tests passed.
+  The mock report and 106 events loaded in the JS archive reader. Ruff passed.
+- NEXT — Verify browser submission on a host with working loopback. Sandbox
+  binding succeeded but browser access timed out. Paid execution untested.
+
+- DONE — Add a read-only execution board with live directory polling and
+  event-indexed replay. All 157 final-28 prefixes reconstructed. Node 16/16
+  passed including simulated directory polling and DOM tests. JS syntax and
+  Ruff passed. Native picker and visual browser verification still pending.
+
+- DONE — Redesign the selection form, top navigation, archive dialog and
+  report with inline source inspection and trace shortcuts. 13 Node tests
+  passed including two simulated DOM interactions. JS syntax and Ruff passed.
+  Native browser layout and responsive rendering remain unverified.
+
+- DONE — Standalone SQLite/PostgreSQL constraint demo, read-only run import,
+  layered tasks, evidence drill-down, trace filtering and Markdown download.
+  Node tests 11 passed, JS syntax and Ruff passed. Exported final-28 locally
+  and checked all inline citations resolve. Browser layout remains unverified.
+
+## Portfolio acceptance follow-up
+
+- DONE - Reconcile the historical final-28 REAL run with its archived manifest:
+  all 16 listed files match their SHA-256 hashes and byte sizes; the pinned
+  execution commit is an ancestor of the current release. Publish the bounded
+  evidence and the distinction between structural and reference scores.
+- DONE - Enforce the bundle cost ceiling, pre-admit entire benchmark batches,
+  and require full pinned reservation for nonterminal REAL recovery. Four
+  focused offline regression cases passed; current CLI also read and validated
+  the archived final-28 run authorities. No paid calls were made.
+- TODO - Restore the local Python 3.11/uv environment and rerun the complete
+  offline suite; the migrated virtual environment points to a missing Python
+  executable, and the offline cache did not contain all locked dependencies.
+- DONE - Integrate bounded, deterministic failure-triggered replanning into
+  the workflow. Replace only failed/blocked read-only research tasks, remap
+  dependencies, preserve committed successful tasks and cumulative usage,
+  revalidate the DAG, and commit the replacement plus retired-attempt lineage
+  atomically. Offline REAL-composition regression reaches a verified report
+  and completed evaluation after a failed branch; no paid calls were made.
+- TODO - Validate the new replan branch with a separately approved REAL provider
+  run and adequate reservation. Model-generated arbitrary replacement topology
+  is outside the deterministic branch-recovery policy.
+- TODO - Complete further REAL technical-selection or benchmark runs only under
+  a separately approved, feasible provider reservation. No new paid run is
+  necessary to reproduce the historical artifact audit.
+
 ## Phase 11 - REAL Evaluation & Quality
 
 - DONE - Add fixed 12-case benchmark, config-only REAL bundle, admission
@@ -227,3 +298,14 @@ not aspiration.
   not benchmark, factual-quality, human, or Phase 11 evidence.
 - DONE — Complete offline regression, schema-v1 baseline, build, and installed
   wheel MOCK run/inspect/resume validation without REAL/provider calls.
+
+## Portfolio acceptance — 2026-12-24
+
+The local acceptance results below cover this repository only.
+
+- DONE — Validate persisted input and configuration before terminal replay or
+  evaluation rebinding. Six new cases cover matching and mismatched requests.
+  Nine selected Python suites passed (82 tests), as did 21 Node tests.
+  Ruff check and format checks passed for the three touched Python files.
+- OPEN — Verify full REAL from the UI under the approved cost limit. A
+  lightweight interactive result does not satisfy this acceptance check.

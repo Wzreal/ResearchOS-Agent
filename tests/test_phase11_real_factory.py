@@ -559,3 +559,91 @@ def test_phase11_benchmark_without_case_id_preserves_all_twelve_cases(
     )
     assert tuple(result) == tuple(item.case_id for item in bundle.benchmark.cases)
     assert len(queries) == len(evaluations) == 12
+
+
+def test_phase11_insufficient_batch_cost_rejects_before_any_dispatch(
+    monkeypatch, tmp_path
+) -> None:
+    bundle, bundle_path, queries, evaluations = _offline_benchmark_runner(
+        monkeypatch, tmp_path
+    )
+    with pytest.raises(ValueError, match="batch capacity"):
+        cli._benchmark_real(
+            tmp_path,
+            bundle_path=bundle_path,
+            expected_commit_sha=bundle.system_commit_sha,
+            approved_cost_microunits=11_999,
+            acknowledge_real=True,
+        )
+    assert queries == evaluations == []
+
+
+@pytest.mark.parametrize("entrypoint", ("run", "benchmark"))
+def test_phase11_bundle_cost_ceiling_rejects_before_dispatch(
+    monkeypatch, tmp_path, entrypoint
+) -> None:
+    bundle, bundle_path, queries, evaluations = _offline_benchmark_runner(
+        monkeypatch, tmp_path
+    )
+    bundle = bundle.model_copy(update={"max_batch_cost_microunits": 1_000})
+    bundle_path.write_text(bundle.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        cli, "load_real_integration_settings",
+        lambda **_: pytest.fail("settings loaded before cost admission"),
+    )
+    kwargs = {
+        "bundle_path": bundle_path,
+        "expected_commit_sha": bundle.system_commit_sha,
+        "approved_cost_microunits": 1_001,
+        "acknowledge_real": True,
+    }
+    with pytest.raises(ValueError, match="bundle cost ceiling"):
+        if entrypoint == "run":
+            cli._run_real(tmp_path, "research query", **kwargs)
+        else:
+            cli._benchmark_real(tmp_path, case_id="p11_citation_chain", **kwargs)
+    assert queries == evaluations == []
+
+
+def test_phase11_nonterminal_resume_requires_full_pinned_cost_before_binding(
+    monkeypatch, tmp_path
+) -> None:
+    bundle, bundle_path, queries, evaluations = _offline_benchmark_runner(
+        monkeypatch, tmp_path
+    )
+    # A persisted REAL run at CREATED can still dispatch its entire workflow.
+    from test_phase7_hardening import Clock, Ids
+
+    from researchos.adapters.filesystem import FilesystemRunStore, FilesystemTraceSink
+    from researchos.application.run_manager import RunManager
+    from researchos.domain.contracts import OperatingMode
+
+    # Obtain a validated state through the existing offline workflow setup,
+    # then project a REAL config for the CLI's read-only admission check.
+    manager = RunManager(
+        store=FilesystemRunStore(tmp_path),
+        trace_sink=FilesystemTraceSink(tmp_path),
+        clock=Clock(),
+        id_factory=Ids(),
+    )
+    persisted = manager.create(RunInput(query="resume"), cli._mock_config())
+    real_state = persisted.model_copy(
+        update={
+            "config": persisted.config.model_copy(update={"mode": OperatingMode.REAL})
+        }
+    )
+    monkeypatch.setattr(cli, "_read_json", lambda *_: {"value": real_state})
+    monkeypatch.setattr(
+        cli, "load_real_integration_settings",
+        lambda **_: pytest.fail("settings loaded before resume admission"),
+    )
+    with pytest.raises(ValueError, match="approved capacity"):
+        cli._resume_real(
+            tmp_path,
+            real_state.run_id,
+            bundle_path=bundle_path,
+            expected_commit_sha=bundle.system_commit_sha,
+            approved_cost_microunits=999,
+            acknowledge_real=True,
+        )
+    assert queries == evaluations == []

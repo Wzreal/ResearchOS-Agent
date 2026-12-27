@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from researchos.adapters.checkpoint_filesystem import FilesystemCheckpointStore
 from researchos.adapters.claim_filesystem import FilesystemClaimGraphStore
 from researchos.adapters.deepseek import _messages
+from researchos.adapters.evaluation_memory import InMemoryEvaluationArtifactStore
 from researchos.adapters.evidence_filesystem import FilesystemEvidenceStore
 from researchos.adapters.filesystem import FilesystemRunStore, FilesystemTraceSink
 from researchos.adapters.openai_compatible import OpenAICompatibleChatTransport
@@ -31,6 +32,8 @@ from researchos.configuration.phase11 import (
 )
 from researchos.configuration.phase11_benchmark import build_phase11_real_benchmark_v1
 from researchos.domain.agent import (
+    AgentError,
+    AgentFailedDecision,
     AgentFinalDecision,
     AgentFinalResult,
     AgentProducedOutput,
@@ -913,6 +916,82 @@ def test_phase11_search_metadata_without_browser_evidence_finalizes_partial(
     assert fake.claim_extraction.invocation_count == 0
     assert not fake.verification.requests
     assert not (tmp_path / state.run_id / "evidence.jsonl").exists()
+
+
+def test_phase11_real_workflow_replans_failed_branch_and_publishes_report_offline(
+    tmp_path,
+) -> None:
+    settings = _settings(32_768, 8_192)
+    bundle = _bundle(settings)
+    profile = bundle.workflow_profile
+    profile = profile.model_copy(
+        update={"execution": profile.execution.model_copy(update={"max_replans": 1})}
+    )
+    bundle = bundle.model_copy(update={"workflow_profile": profile})
+    factory = WorkflowFactory(tmp_path)
+    coordinator = factory.build_real(
+        bundle=bundle,
+        settings=settings,
+        secrets=EnvironmentSecretSource(
+            {
+                "researchos_deepseek_api_key": "offline-test-secret",
+                "researchos_tavily_api_key": "offline-test-secret",
+            }
+        ),
+    )
+    fake = _FakeIntegrations(settings, _RequestMeter())
+    agent = fake.agent_adapter
+    original_decide = agent.decide
+
+    async def fail_once(request, cancellation):
+        if request.context.task_id == "task_2":
+            agent.requests.append(request)
+            return AgentFailedDecision(
+                error=AgentError(
+                    code="source_unavailable", message="Source unavailable"
+                ),
+                usage=RuntimeResourceAmount(),
+                usage_certainty=UsageCertainty.EXACT,
+            )
+        return await original_decide(request, cancellation)
+
+    agent.decide = fail_once
+    coordinator._runtime_binder.__self__._integrations = fake
+    # Keep actual evaluation computation, but use the offline in-memory
+    # authority adapter. Filesystem publication has its own integration suite.
+    evaluations = InMemoryEvaluationArtifactStore()
+    original_harness = coordinator._evaluation_harness
+
+    def evaluation_harness(state):
+        harness = original_harness(state)
+        harness._artifacts = evaluations
+        return harness
+
+    coordinator._evaluation_harness = evaluation_harness
+    config = phase11_real_run_config(bundle, settings)
+    state = asyncio.run(
+        coordinator.create_and_execute(
+            RunInput(query="Research evidence across dependent tasks"), config
+        )
+    )
+    assert state.status is RunStatus.COMPLETED, state.terminal_reason
+    cp = FilesystemCheckpointStore(tmp_path).load(state.run_id)
+    assert cp.replan.completed_replans == 1
+    assert len(fake.planning.requests) == 1  # no extra LLM planning call
+    trace = FilesystemTraceSink(tmp_path).read(state.run_id)
+    (event,) = [
+        e for e in trace if e.event_type is TraceEventType.RUNTIME_REPLAN_APPLIED
+    ]
+    replacements = event.attributes["replacements"]
+    assert set(replacements) == {"task_2", "task_3", "task_4", "task_5"}
+    assert event.attributes["preserved_task_ids"] == ["task_1"]
+    task_calls = Counter(r.context.task_id for r in agent.requests)
+    assert task_calls["task_1"] == 3 and task_calls["task_2"] == 1
+    assert all(task_calls[new] == 3 for new in replacements.values())
+    assert (tmp_path / state.run_id / "report.md").is_file()
+    assert fake.claim_extraction.invocation_count == 1
+    assert len(fake.verification.requests) == 4
+    assert len(evaluations._runs) == 1
 
 
 def test_phase11_portfolio_input_cap_candidates_cover_measured_requests() -> None:

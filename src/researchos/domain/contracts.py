@@ -125,6 +125,7 @@ class TraceEventType(StrEnum):
     BUDGET_BREACHED = "runtime.budget_breached"
     RUNTIME_REPLAN_REQUESTED = "runtime.replan_requested"
     RUNTIME_REPLAN_REJECTED = "runtime.replan_rejected"
+    RUNTIME_REPLAN_APPLIED = "runtime.replan_applied"
     AGENT_STARTED = "agent.started"
     AGENT_DECISION = "agent.decision"
     AGENT_TOOL_REQUESTED = "agent.tool_requested"

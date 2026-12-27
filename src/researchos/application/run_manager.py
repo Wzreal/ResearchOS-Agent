@@ -67,6 +67,7 @@ class _RejectingRealIntegrationGuard:
     def validate_transition(self, state: RunState, target: RunStatus) -> None:
         del state, target
 
+
 LEGAL_TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
     RunStatus.CREATED: frozenset(
         {RunStatus.PLANNING, RunStatus.FAILED, RunStatus.CANCELLED}
@@ -227,14 +228,8 @@ class RunManager:
     ) -> RunState:
         now = self._clock.now()
         self._validate_config(expected_config, now=now)
-        persistent_input, _ = self._prepare_input(expected_input)
         state = self._store.load(run_id)
-        if state.input_hash != self._hash_model(persistent_input):
-            raise RunConfigurationError(
-                "resume input hash does not match persisted run"
-            )
-        if state.config_hash != self._hash_model(expected_config):
-            raise RunConfigurationError("resume configuration hash does not match")
+        self.validate_resume_identity(state, expected_input, expected_config)
         if state.status in TERMINAL_STATUSES:
             raise TerminalRunCannotResume(f"run is already {state.status.value}")
         self._reconcile(state)
@@ -251,6 +246,18 @@ class RunManager:
         )
         self._trace.append(resumed)
         return state
+
+    def validate_resume_identity(
+        self, state: RunState, expected_input: RunInput, expected_config: RunConfig
+    ) -> None:
+        """Check request identity without changing the persisted evaluation trace."""
+        persistent_input, _ = self._prepare_input(expected_input)
+        if state.input_hash != self._hash_model(persistent_input):
+            raise RunConfigurationError(
+                "resume input hash does not match persisted run"
+            )
+        if state.config_hash != self._hash_model(expected_config):
+            raise RunConfigurationError("resume configuration hash does not match")
 
     def _load_for_mutation(self, run_id: str) -> RunState:
         state = self._store.load(run_id)

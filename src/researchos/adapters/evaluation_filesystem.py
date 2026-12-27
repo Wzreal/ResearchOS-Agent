@@ -177,7 +177,11 @@ class FilesystemEvaluationArtifactStore:
                 os.fsync(handle.fileno())
             self._fault(f"{stage}.before_claim")
             try:
-                os.link(temp, path)
+                if os.name == "nt":
+                    # Same-directory rename on Windows never replaces a winner.
+                    os.rename(temp, path)
+                else:
+                    os.link(temp, path)
                 created = True
                 fsync_parent(path.parent)
             except FileExistsError as exc:

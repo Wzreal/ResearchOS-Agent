@@ -29,10 +29,57 @@ ResearchOS publishes four deliberately separate kinds of evidence:
 - **NOT_MEASURED** — no authoritative data exists. It is never displayed as
   zero, a success rate, a latency, a cost, or a quality conclusion.
 
-The repository currently has no representative licensed benchmark dataset,
-repeated REAL-run study, human rubric study, provider invoice reconciliation,
-or REAL end-to-end measurement. All REAL quality, latency, throughput, and
-cost claims are therefore **NOT_MEASURED**.
+The repository does not have a repeated REAL-run study, human rubric study,
+provider invoice reconciliation, or completed 12-case REAL benchmark. An
+archived single-case REAL observation is documented below; it does not support
+general latency, throughput, cost, or factual-quality claims.
+
+## Historical REAL end-to-end observation (final-28)
+
+On 2026-09-07, `p11_citation_chain` completed in REAL mode at commit
+`c4cb36bb718e53196298f2333f35d029f1e6c008` (an ancestor of the merged release).
+The local archived manifest `phase11-final28-success-manifest.json` and
+`outputs/phase11-portfolio-smoke-final-28/` were reconciled on 2026-12-23:
+all 16 listed file sizes and SHA-256 hashes matched, including the bundle,
+trace, report, claim/evidence snapshots, operation journals and evaluation.
+These local artifacts are ignored by Git and are not bundled with a checkout.
+The historical run ID is `run_bee4633287c948c78678594e75dcc25b` and the
+formal evaluation ID is
+`eval_b0118f51f28697e694c598e78741c0364e2a3ad5af00e8f8a3d32c1cf6141199`.
+
+| Observed historical field | Value |
+| --- | --- |
+| Run / evaluation status | completed / completed |
+| Tasks succeeded / failed | 3 / 0 |
+| Tavily search / HTTP browser successes | 3 / 5 |
+| Evidence ingestion events / claim creation events | 5 / 10 |
+| Provider calls (planning / agent / extraction / verification) | 1 / 11 / 1 / 4 |
+| Provider tokens (archived manifest) | 170,290 |
+| Wall-clock duration | 517.591 s |
+| Verification disposition | verified |
+| Structural citation integrity / completeness | true / 1.0 |
+| Exact-reference claim / citation recall | 0.0 / 0.0 |
+| Evaluation provenance grade | partially_verified |
+| Actual billed amount | NOT_MEASURED |
+
+The report concerns Artemis II. This demonstrates orchestration and the
+source-to-report pipeline, not a factual-quality benchmark or domain-specific
+technical-selection validation. The exact-reference metrics use strict
+matching and must not be replaced by the structural citation result. The
+historical manifest records a USD 48.219840 reservation, not spending, and
+the top-level RunState usage accumulator is zero; the latter cannot serve as
+an invoice or demonstrate zero provider cost. No new provider calls were
+made to recover these results.
+
+The observed historical workflow executed the validated initial DAG. Subsequent
+offline regression (not a new provider run) verifies outcome-triggered
+replacement-DAG execution: one successful task is retained, one failed task
+and three blocked tasks receive replacement IDs, and the workflow proceeds
+to claim extraction, four verification model fixtures, a report and structural
+evaluation. Initial planning is invoked once; deterministic repair invokes
+no additional planning model. The evaluation authority in this regression is
+in-memory; the checkpoint, evidence, claim graph and report are filesystem
+artifacts. The new path has not yet been exercised against paid providers.
 
 ## Published deterministic baseline
 
@@ -136,8 +183,8 @@ connectivity/structured-planning observation and is never a system benchmark.
   browser isolation boundary.
 - REAL LLM use is restricted to the canonical DeepSeek public origin. The
   protected REAL smoke verifies one planning call, not a full REAL E2E flow.
-- Claim creation is application-controlled; automatic Claim extraction is not
-  implemented.
+- Claim creation is application-controlled; the Phase 10/11 workflow supports
+  model-assisted extraction with durable operation records.
 - Managed retrieval is read-only, attested-Free-plan BM25 only; there is no
   ingestion, embedding, dense/hybrid retrieval, or reranker.
 - OTLP export is non-durable best effort; canonical local trace remains the

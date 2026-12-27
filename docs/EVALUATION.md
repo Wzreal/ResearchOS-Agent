@@ -78,6 +78,13 @@ Candidate metrics:
 Latency and cost are operational metrics, not quality proxies. Partial runs must
 remain in denominators where the metric definition requires them.
 
+For a repaired DAG, the existing checkpoint task-count, success and retry
+metrics describe the final active graph. They do not erase the retired failed
+attempts: `runtime.replan_applied` records the replacement mapping and retired
+states, and cumulative budget usage remains unchanged at the repair boundary.
+No new aggregate replan-utility metric or REAL quality result is inferred from
+the offline regression.
+
 ## 3. Report quality evaluation
 
 Candidate metrics and rubric dimensions:

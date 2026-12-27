@@ -17,6 +17,7 @@ from researchos.application.errors import (
     CheckpointCompatibilityError,
     RuntimePreconditionError,
 )
+from researchos.application.failure_replan import build_failure_replan
 from researchos.application.runtime_transitions import (
     replace_task,
     stable_key,
@@ -24,7 +25,12 @@ from researchos.application.runtime_transitions import (
     validate_task_transition,
 )
 from researchos.domain.contracts import RunState, RunStatus, TraceEvent, TraceEventType
-from researchos.domain.planning import ReplanContext, ReplanRequest, TaskDAG
+from researchos.domain.planning import (
+    PlanningPolicy,
+    ReplanContext,
+    ReplanRequest,
+    TaskDAG,
+)
 from researchos.domain.runtime import (
     TASK_TERMINAL_STATUSES,
     AttemptStatus,
@@ -325,6 +331,78 @@ class AsyncDAGExecutor:
         """Explicit run-level command, separate from attempt signal objects."""
 
         self._cancellation.request_cancel()
+
+    def recover_failed_branches(
+        self, state: RunState, planning_policy: PlanningPolicy
+    ) -> bool:
+        """Atomically replace settled failed research work within the same Run."""
+        checkpoint = self.resume(state)
+        if (
+            checkpoint.replan.slots_used >= checkpoint.replan.max_replans
+            or self._cancellation.cancellation_requested
+        ):
+            return False
+        replacement, reason = build_failure_replan(
+            checkpoint, state, planning_policy, now=self._clock.now()
+        )
+        if replacement is None:
+            self._mutation(
+                checkpoint,
+                kind="failure_replan_rejected",
+                event_specs=[
+                    (TraceEventType.RUNTIME_REPLAN_REJECTED, {"reason": reason})
+                ],
+            )
+            return False
+        decision_id = self._new_id("decision")
+        count = checkpoint.replan.slots_used + 1
+        self._mutation(
+            checkpoint,
+            kind="failure_replan_applied",
+            dag_id=replacement.dag.dag_id,
+            plan_id=replacement.dag.plan_id,
+            dag=replacement.dag,
+            dag_hash=self._hash(replacement.dag),
+            execution_policy=replacement.policy,
+            execution_policy_hash=self._hash(replacement.policy),
+            task_states=replacement.task_states,
+            executor_status=ExecutorStatus.INITIALIZED,
+            pause_reason=None,
+            replan=DurableReplanState(
+                context=ReplanContext(
+                    prior_plan_id=replacement.dag.plan_id,
+                    replan_count=checkpoint.replan.context.replan_count + 1,
+                    prior_decision_id=decision_id,
+                ),
+                slots_used=count,
+                completed_replans=count,
+                max_replans=checkpoint.replan.max_replans,
+            ),
+            event_specs=[
+                (TraceEventType.RUNTIME_REPLAN_REQUESTED, {
+                    "reason_code": "failed_research_branch",
+                    "slots_used": count,
+                }),
+                (TraceEventType.RUNTIME_REPLAN_APPLIED, {
+                    "decision_id": decision_id,
+                    "prior_dag_hash": checkpoint.dag_hash,
+                    "replacement_dag_hash": self._hash(replacement.dag),
+                    "prior_policy_hash": checkpoint.execution_policy_hash,
+                    "replacement_policy_hash": self._hash(replacement.policy),
+                    "replacements": replacement.replacements,
+                    "retired_tasks": [
+                        task.model_dump(mode="json")
+                        for task in checkpoint.task_states
+                        if task.task_id in replacement.replacements
+                    ],
+                    "preserved_task_ids": [
+                        task.task_id for task in checkpoint.task_states
+                        if task.status is TaskStatus.SUCCEEDED
+                    ],
+                }),
+            ],
+        )
+        return True
 
     def request_replan(
         self,

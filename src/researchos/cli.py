@@ -32,6 +32,7 @@ from researchos.domain.claim_extraction_operation import (
     ClaimExtractionOperationEnvelope,
 )
 from researchos.domain.contracts import (
+    TERMINAL_STATUSES,
     BudgetLimits,
     OperatingMode,
     RunConfig,
@@ -272,8 +273,16 @@ def _resume_real(
         current_commit_sha=current_commit_sha,
         is_clean=not _git_output("status", "--porcelain"),
         approved_ref=_git_output("branch", "--show-current") in bundle.approved_refs,
-        next_reservation_microunits=0,
+        # RunState usage is not an aggregate provider invoice or remaining
+        # workflow allowance. Conservatively reserve the full pinned limit
+        # for any nonterminal resume before binding REAL adapters.
+        next_reservation_microunits=(
+            0
+            if state.status in TERMINAL_STATUSES
+            else bundle.workflow_profile.budget.allocation.total.cost_microunits
+        ),
     )
+    _require_bundle_cost_ceiling(bundle, approved_cost_microunits)
     settings = load_real_integration_settings(require_phase10_roles=True)
     config = phase11_real_run_config(bundle, settings)
     coordinator = WorkflowFactory(base).build_real(
@@ -294,6 +303,13 @@ def _git_output(*args: str) -> str:
     return result.stdout.strip()
 
 
+def _require_bundle_cost_ceiling(
+    bundle: Phase11RealBenchmarkBundleV1, approved_cost_microunits: int
+) -> None:
+    if approved_cost_microunits > bundle.max_batch_cost_microunits:
+        raise ValueError("REAL approved cost exceeds bundle cost ceiling")
+
+
 def _run_real(
     root: str | Path,
     query: str,
@@ -308,7 +324,6 @@ def _run_real(
     bundle = Phase11RealBenchmarkBundleV1.model_validate_json(
         Path(bundle_path).read_bytes()
     )
-    settings = load_real_integration_settings(require_phase10_roles=True)
     admission = Phase11PaidAdmission(
         expected_commit_sha=expected_commit_sha,
         approved_cost_microunits=approved_cost_microunits,
@@ -328,6 +343,8 @@ def _run_real(
         approved_ref=_git_output("branch", "--show-current") in bundle.approved_refs,
         next_reservation_microunits=bundle.workflow_profile.budget.allocation.total.cost_microunits,
     )
+    _require_bundle_cost_ceiling(bundle, approved_cost_microunits)
+    settings = load_real_integration_settings(require_phase10_roles=True)
     config = phase11_real_run_config(bundle, settings)
     coordinator = WorkflowFactory(root).build_real(
         bundle=bundle, settings=settings, secrets=EnvironmentSecretSource()
@@ -374,13 +391,15 @@ def _benchmark_real(
         cases = tuple(item for item in cases if item.case_id == case_id)
         if len(cases) != 1:
             raise ValueError("Phase 11 benchmark case ID is unknown")
-    settings = load_real_integration_settings(require_phase10_roles=True)
-    config = phase11_real_run_config(bundle, settings)
+    _require_bundle_cost_ceiling(bundle, approved_cost_microunits)
     capacity = Phase11BatchCapacity(approved_cost_microunits)
     reservation = bundle.workflow_profile.budget.allocation.total.cost_microunits
+    # Admit the entire requested batch before the first provider dispatch.
+    capacity.reserve(reservation * len(cases))
+    settings = load_real_integration_settings(require_phase10_roles=True)
+    config = phase11_real_run_config(bundle, settings)
     result: dict[str, dict[str, str]] = {}
     for case in cases:
-        capacity.reserve(reservation)
         factory = WorkflowFactory(root)
         coordinator = factory.build_real(
             bundle=bundle, settings=settings, secrets=EnvironmentSecretSource()

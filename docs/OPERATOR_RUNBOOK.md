@@ -12,16 +12,25 @@ researchos benchmark --phase11-bundle <bundle.json> \
   --acknowledge-real --case-id p11_citation_chain
 ```
 
-This command remains the formal operator path, but the portfolio-v1 paid
-validation window is closed: three bounded Planning smokes were attempted and
-no further paid retry is authorized under the bounded portfolio budget. The
-final attempt validated a three-task planner DAG but stopped before Agent or
-tool dispatch due to a fixture-keyed execution-policy/dynamic-task-ID mismatch;
-the fix is regression-tested offline only. Do not represent this history as a
-complete REAL benchmark case, Tavily search, evidence pipeline, claim
-extraction, verification, or 12-case result. Record unavailable cost/latency
+This command remains the formal operator path. The earlier Planning-only
+smokes stopped before Agent/tool dispatch; the later final-28 archived REAL
+case completed the pipeline after that defect was fixed (see `RESULTS.md`).
+Neither historical authorization nor the USD 50 hard ceiling authorize a new
+run. The CLI rejects approval above the bundle's cost ceiling and reserves the
+entire selected batch before the first dispatch. Nonterminal resume conservatively
+requires approval for the full pinned run reservation; terminal resume needs
+no new dispatch reservation. The stored top-level RunState usage is not an
+invoice or a reliable remaining provider allowance. Record unavailable cost
 as unavailable. Use one review per output, then a blinded second review for
 the stratified 50% subset and adjudicate.
+
+To enable deterministic failure recovery for a newly pinned workflow bundle,
+set `workflow_profile.execution.max_replans` to an explicit positive bound
+and allocate enough execution capacity for replacement attempts. A value of
+zero disables this behavior; do not edit an existing run's bundle or
+checkpoint. Inspect `runtime.replan_applied` for retired tasks, replacement IDs
+and preserved successes. The replan itself is local; executing the new tasks
+still consumes normal modeled provider/tool budgets.
 
 This runbook is for the implemented Phase 9 and Phase 10 profiles. It does not authorize
 manual edits to durable JSON, provider retries, or Run-state guesses.

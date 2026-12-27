@@ -6,7 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 from researchos.application.dag_validator import DAGValidator
-from researchos.application.errors import RuntimePreconditionError
+from researchos.application.errors import (
+    RunConfigurationError,
+    RuntimePreconditionError,
+)
 from researchos.application.execution_policy_builder import ExecutionPolicyBuilder
 from researchos.application.perspective_planner import PerspectivePlanner
 from researchos.application.workflow_coordinator import WorkflowCoordinator
@@ -58,9 +61,7 @@ class FailingPlanner:
             planning_error=PlanningError(
                 code=self.code, message=self.message, retryable=self.retryable
             ),
-            replan_context=ReplanContext(
-                prior_plan_id="plan_failure", replan_count=0
-            ),
+            replan_context=ReplanContext(prior_plan_id="plan_failure", replan_count=0),
         )
 
 
@@ -256,6 +257,40 @@ class RecordingHandoffs:
         self.checkpoint_calls += 1
 
 
+@pytest.mark.parametrize("status", [RunStatus.EVALUATING, RunStatus.CANCELLED])
+@pytest.mark.parametrize("changed", ["query", "config", "neither"])
+def test_resume_checks_identity_before_rebinding(
+    lifecycle, monkeypatch, status, changed
+) -> None:
+    runs, _, trace, clock, query, config = lifecycle
+    state = runs.create(query, config).model_copy(update={"status": status})
+    monkeypatch.setattr(runs, "load", lambda run_id: state)
+    coordinator = _failure_coordinator(runs, trace, clock, None)
+    bound = []
+    monkeypatch.setattr(coordinator, "_evaluating_rebinder", bound.append)
+
+    async def execute(snapshot):
+        return snapshot
+
+    monkeypatch.setattr(coordinator, "execute", execute)
+    before = tuple(trace.read(state.run_id))
+    if changed == "query":
+        query = query.model_copy(update={"query": "different question"})
+    if changed == "config":
+        config = config.model_copy(update={"output_format": "json"})
+    request = coordinator.resume_and_execute(
+        state.run_id, expected_input=query, expected_config=config
+    )
+    if changed == "neither":
+        assert asyncio.run(request) == state
+    else:
+        with pytest.raises(RunConfigurationError, match="hash"):
+            asyncio.run(request)
+    rebind = changed == "neither" and status is RunStatus.EVALUATING
+    assert bound == ([state] if rebind else [])
+    assert tuple(trace.read(state.run_id)) == before
+
+
 def test_coordinator_returns_terminal_run_without_replaying_authorities(
     lifecycle,
 ) -> None:
@@ -442,9 +477,10 @@ def test_phase11_dynamic_planning_rebinds_through_coordinator_handoff(
     assert len(model.requests) == 1
     assert handoffs.prepared_result.validated_dag is not None
     expected_task_ids = tuple(sorted(task_ids))
-    assert tuple(
-        task.task_id for task in handoffs.prepared_result.validated_dag.tasks
-    ) == expected_task_ids
+    assert (
+        tuple(task.task_id for task in handoffs.prepared_result.validated_dag.tasks)
+        == expected_task_ids
+    )
     assert (
         tuple(item.task_id for item in handoffs.prepared_policy.tasks)
         == expected_task_ids

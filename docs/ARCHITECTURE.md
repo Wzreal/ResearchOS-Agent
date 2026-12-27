@@ -1,5 +1,11 @@
 # ResearchOS Agent Architecture
 
+The local HTTP gateway has a separate interactive-v1 execution option.
+Confirmed, capped requests go to researchos.interactive for planning,
+sequential Tavily basic searches and structured synthesis. The viewer reads
+projected SSE events and checks the interactive report digest. Benchmark
+execution retains its existing coordinator, artifacts and admission policy.
+
 **Status:** Phase 0 logical architecture. Components described below are design
 targets unless explicitly marked as implemented.
 
@@ -139,6 +145,23 @@ only a read-only cancellation signal. New tasks stop, queued work is cancelled,
 and an already dispatched backend is given until its original timeout to
 cooperate. A stable operation key includes `operation_version` and survives
 retry/resume; each consumed attempt has a separate attempt key.
+
+### Outcome-triggered failure replanning
+
+When all active tasks have settled and the pinned profile permits a further
+replan, the workflow can replace a failed branch and its blocked dependents.
+The deterministic repair changes failed-task objectives to seek alternative
+sources or reconsider reasoning, generates fresh task/plan/DAG identities,
+rewires downstream dependencies, and revalidates the full active DAG with the
+existing validator. Successfully committed task definitions, outcomes, and
+runtime policies stay exact; the cumulative budget ledger never resets.
+Only idempotent tasks with read-only or no tool capabilities are eligible,
+and the replacement reservations must fit remaining execution capacity.
+Unknown usage, interrupted attempts, cancellation, expired deadlines, budget
+breach, and exhausted replan slots prevent repair. The single checkpoint CAS
+stores the replacement DAG, completed replan counter, and structured lineage
+events (including retired task attempt records). A process interruption after
+commit continues from that replacement without creating another generation.
 
 ### 4. Agent and Tool
 

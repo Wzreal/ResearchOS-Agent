@@ -1189,3 +1189,108 @@ not silently rewritten. If a decision changes, add a superseding ADR.
   do not establish completion of a REAL benchmark case, Tavily search,
   evidence, claim extraction, verification, or the 12-case benchmark; no
   further paid retries are authorized under the Portfolio-v1 budget.
+
+## ADR-0034: Pre-admit REAL batches and nonterminal recovery
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** A batch could begin dispatch before discovering insufficient
+  capacity for later cases; CLI admission also ignored the lower bundle
+  ceiling and reserved zero on nonterminal resume. The top-level historical
+  RunState usage does not reconstruct remaining provider consumption.
+- **Decision:** Enforce the bundle's cost ceiling in all REAL CLI paths.
+  Reserve the full requested benchmark batch before constructing providers.
+  On nonterminal resume conservatively require the full pinned run cost in
+  the fresh approval; terminal resume reserves zero. Keep all existing
+  durable execution budgets, commit pins, and no-fallback rules.
+- **Consequences:** A low approval cannot cause a partially admitted batch or
+  an underfunded recovery dispatch. Resume may be rejected even when the
+  actual remaining cost is lower. No new invoicing or cross-process budget
+  authority is introduced; historical reservation is not billed cost.
+
+## ADR-0035: Commit deterministic read-only branch replanning atomically
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Runtime replan requests and planner lineage could be persisted,
+  but the workflow did not apply a replacement DAG after failed execution.
+- **Decision:** After the executor settles, an opt-in bounded deterministic
+  policy replaces failed/blocked research tasks and remaps their dependencies.
+  Preserve all successes exactly, carry the budget ledger forward, validate
+  capabilities/DAG structure and minimum new reservations, and commit the
+  new DAG, policy, states, replan slot and retired-attempt trace in one existing
+  checkpoint CAS. No additional model call is required for planning. Fail closed
+  for unknown usage, non-idempotent/mutating capabilities and insufficient
+  capacity. The existing initial handoff remains immutable historical authority.
+- **Consequences:** Resume does not repeat a committed successful task or
+  reset cumulative spending. A repaired branch can fail again and consumes
+  another configured slot; zero slots disables automatic repair. Existing
+  structural metrics describe the final active DAG, while the full trajectory
+  retains retired failures in `runtime.replan_applied`. Arbitrary model-driven
+  topology replacement and newly measured REAL performance are not claimed.
+
+## ADR-0036 — Keep the local viewer outside runtime authority
+
+The static viewer presents a labeled rules example and reads operator-selected
+archives. It has no run, recovery or provider privileges. Display steps in the
+example are local calculations and never enter the runtime trace. Imported
+reports must match the verification Markdown digest. The viewer checks run
+IDs, dependency layers and pinned reference metadata, but does not authenticate
+archives or re-evaluate evidence. Use trusted local directories only. Render
+text as text, allow only HTTP(S) source links, and keep self-contained exports
+under ignored outputs because they include evidence content.
+
+## ADR-0037 — Observe persisted events from a local directory
+
+The board projects complete newline-terminated trace records from one
+read-only browser directory handle every two seconds. It never creates runs
+or writes runtime state. Keep event order and use committed lifecycle changes.
+Rebuild visible counters and task spans from the selected prefix on seek.
+The 16 MiB per-file limit bounds local snapshot reads. Closing the dialog
+invalidates outstanding polling callbacks. Browsers without directory handles
+retain archive playback. Loading the final report uses existing archive checks.
+
+## ADR-0038 — Local single-operator submission and trace streaming
+
+Serve only the UI assets and opaque process-local jobs on IPv4 loopback with
+Host and Origin checks. POST /api/runs accepts query and explicit mode.
+GET /api/runs/{id}/events streams a projection of complete durable JSONL lines
+using one-based event IDs for reconnect. GET /api/runs/{id}/result returns the
+six viewer inputs after completion. One job runs at a time. No browser-supplied
+paths, approval amounts or credentials. REAL requires a one-shot server grant
+and all CLI checks. Job IDs expire on restart, disk archives remain available.
+The static viewer remains read-only. This server is not a multi-user service.
+
+## ADR-0039 — Publish Windows evaluation artifacts without hard links
+
+Windows can prohibit hard links while allowing same-directory rename.
+Use Windows rename without replacement for immutable artifact publication.
+Keep hard-link creation on POSIX where rename can overwrite a winner.
+Retain fsync, conflict checks and cleanup.
+
+## ADR-0040 — Separate interactive research from benchmark admission
+
+The Windows launcher selects --interactive-real. The default Python command
+does not. This mode cannot coexist with a benchmark grant. Each interactive
+submission requires explicit confirmation and integer fen (32–200). A user
+may supply keys per request to the loopback server when environment keys
+are absent. Do not persist keys, send them to the model or log response
+bodies. Use direct fixed HTTPS destinations without redirects or retries.
+Reserve 6 fen for planning, 10 per basic search, 16 for synthesis, at most
+three searches. Price assumptions and the provider billing boundary are in
+README. This is a per-job reservation, not a cumulative account quota.
+Use a separate interactive-v1 artifact with report digest and search snippets.
+Citation index validation is not semantic verification, durable checkpoint
+recovery, or benchmark evidence. Phase 11 workflow and grants are unchanged.
+
+## ADR-0041 — Rebuild job history and explicitly resume persisted workflows
+
+Reconstruct history from single-operator gateway job directories. Allow
+completed report reads after restart. Never start execution on GET. Explicit
+same-origin POST to /api/runs/{id}/resume invokes the existing CLI recovery
+path with the original run ID, requiring a fresh one-shot server grant for
+benchmark REAL. Reject terminal and interactive runs. Keep one active job
+per process. Multiple servers sharing an output directory are unsupported.
+When a claim snapshot is available the viewer joins each citation to its
+claim revision and evidence edge and verifies the referenced content digest.
+This does not provide authenticity or semantic quality guarantees.
