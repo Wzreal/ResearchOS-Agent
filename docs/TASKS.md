@@ -1,5 +1,15 @@
 # ResearchOS Agent Task Board
 
+## Interactive source constraints
+
+- DONE — Reproduced the missing source constraint from a Python documentation
+  request. The interactive profile now enforces exact HTTPS hosts at ingestion,
+  requests the same domains from Tavily and stops before synthesis on no matches.
+  Four offline unittest cases passed. No additional paid runs. See ADR-0042.
+- OPEN — Verify with live providers and evaluate support for individual claims
+  separately from URL matching. The prior four third-party links are not evidence
+  that the requested official-documentation constraint was satisfied.
+
 ## Local presentation
 
 - Added a reproducible MOCK check for event replay, report consistency and

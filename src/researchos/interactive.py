@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from http.client import HTTPSConnection
 from pathlib import Path
@@ -35,6 +36,27 @@ class Plan(BaseModel):
 
 class ProviderFailure(Exception):
     """Only fixed public messages may reach the client."""
+
+
+def source_hosts(question: str) -> tuple[str, ...]:
+    """Exact hosts come from the user's question, never from model output."""
+    hosts = []
+    for raw in re.findall(r"(?<![a-z0-9_-])site:([^\s，。；、？]*)", question, re.I):
+        host = raw.lower().rstrip(".,;?")
+        if len(host) > 253 or not re.fullmatch(
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host
+        ):
+            raise ProviderFailure("请用 site:docs.python.org 格式指定来源。")
+        hosts.append(host)
+    if hosts:
+        return tuple(dict.fromkeys(hosts))
+    if re.search(r"官方文档|official\s+(?:docs?|documentation)\b", question, re.I):
+        if re.search(
+            r"(?<![a-z0-9_])(?:python3?|asyncio)(?![a-z0-9_])", question, re.I
+        ):
+            return ("docs.python.org",)
+        raise ProviderFailure("请用 site:域名 指明所需的官方文档站点。")
+    return ()
 
 
 def post(host: str, path: str, key: SecretStr, body: dict) -> dict:
@@ -145,7 +167,10 @@ def run_interactive(
         return json.loads(choice["message"]["content"])
 
     try:
+        hosts = source_hosts(query)
         transition("planning")
+        if hosts:
+            event("sources.restricted", hosts=list(hosts))
         n = min(3, (limit - PLAN - WRITE) // SEARCH)
         event("planning.started")
         plan = Plan.model_validate(
@@ -176,6 +201,7 @@ def run_interactive(
                 tavily,
                 {
                     "query": term,
+                    **({"include_domains": list(hosts)} if hosts else {}),
                     "search_depth": "basic",
                     "max_results": 4,
                     "include_answer": False,
@@ -187,13 +213,22 @@ def run_interactive(
             for row in response["results"][:4]:
                 url = row.get("url", "")
                 snippet = " ".join(row.get("content", "").split())[:850]
-                parsed = urlsplit(url)
+                if not isinstance(url, str) or re.search(r"[\s\\\x00-\x1f\x7f]", url):
+                    continue
+                try:
+                    parsed = urlsplit(url)
+                    if hosts and (
+                        parsed.scheme != "https" or parsed.netloc.lower() not in hosts
+                    ):
+                        continue
+                except ValueError:
+                    continue
                 if (
                     not snippet
                     or url in urls
                     or parsed.scheme not in ("https", "http")
                     or not parsed.hostname
-                    or parsed.username
+                    or parsed.username is not None
                     or len(url) > 1000
                 ):
                     continue
@@ -208,6 +243,9 @@ def run_interactive(
                 event("evidence.ingested", task_id=task)
             tasks.append([task, term, "succeeded", []])
             event("runtime.task_succeeded", task_id=task)
+        if not refs and hosts:
+            event("sources.unsatisfied")
+            raise ProviderFailure("指定站点没有可用摘要，已停止，未生成报告。")
         if not refs:
             raise ProviderFailure("没有获得可用的检索摘要，已停止。")
         transition("verifying")

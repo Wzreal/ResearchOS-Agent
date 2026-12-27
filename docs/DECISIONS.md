@@ -1294,3 +1294,15 @@ per process. Multiple servers sharing an output directory are unsupported.
 When a claim snapshot is available the viewer joins each citation to its
 claim revision and evidence edge and verifies the referenced content digest.
 This does not provide authenticity or semantic quality guarantees.
+
+## ADR-0042 — Constrain interactive sources before synthesis
+
+In interactive-v1, a user may supply one or more exact hosts, for example
+`site:docs.python.org`. Explicit hosts take precedence. Python or asyncio
+questions requesting 官方文档 or official docs default to docs.python.org.
+For other official documentation requests require an explicit host instead of
+trusting a planner to invent one. Unrestricted requests retain the old policy.
+Send include_domains to Tavily and check HTTPS authorities independently on
+returned URLs. Log restrictions and stop without synthesis when none qualify.
+This controls source URLs only. It cannot establish the accuracy of snippets
+or the semantic support for each claim. Benchmark admission remains separate.
